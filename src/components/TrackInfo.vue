@@ -6,8 +6,25 @@ const props = defineProps<{ playback: PlaybackState; playing: boolean; online: b
 
 const hasTrack = computed(() => props.playback.title.length > 0)
 
-/** Live streams show a badge; playback state is clear from the transport. */
-const live = computed(() => props.playing && props.online && props.playback.isLive)
+/**
+ * Streams keep a badge while paused so the row stays in place and the layout
+ * does not jump. Regular tracks have no badge.
+ */
+const badge = computed(() => {
+  if (!props.online) {
+    return { text: 'Offline', tone: 'offline' }
+  }
+  if (!props.playback.isLive) {
+    return null
+  }
+  if (props.playing) {
+    return { text: 'Live', tone: 'live' }
+  }
+  if (props.playback.status === 'paused') {
+    return { text: 'Paused', tone: 'idle' }
+  }
+  return { text: 'Stopped', tone: 'idle' }
+})
 
 function display(value: string): string {
   return value && value.toLowerCase() !== 'unknown' ? value : ''
@@ -16,10 +33,7 @@ function display(value: string): string {
 
 <template>
   <div class="track-info">
-    <p v-if="live || !online" class="eyebrow">
-      <span v-if="live" class="live">Live</span>
-      <span v-else class="offline">Offline</span>
-    </p>
+    <p v-if="badge" class="eyebrow" :class="badge.tone">{{ badge.text }}</p>
 
     <h1 class="title" aria-live="polite">{{ hasTrack ? playback.title : 'Nothing playing' }}</h1>
 
@@ -47,18 +61,15 @@ function display(value: string): string {
   min-height: 1em;
 }
 
-.live {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.eyebrow.live {
   color: var(--accent);
 }
 
-.offline {
+.eyebrow.offline {
   color: var(--danger);
 }
 
-.live::before {
+.eyebrow.live::before {
   content: '';
   width: 6px;
   height: 6px;
@@ -114,7 +125,7 @@ function display(value: string): string {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .live::before {
+  .eyebrow.live::before {
     animation: none;
   }
 }
