@@ -216,10 +216,30 @@ export class SpeakerPoller {
     }
   }
 
+  /**
+   * Resumes playback. The firmware cannot reconnect a live stream after it was
+   * stopped or paused for a while, so a non-playing live stream is pushed again
+   * like a fresh station selection. Finite tracks keep the UPnP resume path.
+   */
+  private async startPlayback(): Promise<void> {
+    const { playback } = this.state
+    if (playback.status !== 'playing' && playback.isLive && playback.url) {
+      await this.device.playTarget({
+        url: playback.url,
+        title: playback.title || undefined,
+        artist: playback.artist && playback.artist.toLowerCase() !== 'unknown' ? playback.artist : undefined,
+        artworkUrl: playback.artworkUrl,
+        isLive: true,
+      })
+      return
+    }
+    await this.device.play()
+  }
+
   async run(command: CommandRequest): Promise<void> {
     switch (command.type) {
       case 'play':
-        await this.device.play()
+        await this.startPlayback()
         break
       case 'pause':
         await this.device.pause()
@@ -228,7 +248,7 @@ export class SpeakerPoller {
         if (this.state.playback.status === 'playing') {
           await this.device.pause()
         } else {
-          await this.device.play()
+          await this.startPlayback()
         }
         break
       case 'stop':

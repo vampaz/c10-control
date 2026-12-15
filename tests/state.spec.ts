@@ -321,12 +321,46 @@ describe('SpeakerPoller.run', () => {
     await poller.refresh()
     await poller.run({ type: 'toggle' })
     expect(calls.pause).toHaveBeenCalledOnce()
+  })
 
-    const paused = fakeDevice({ status: async () => playerStatus({ status: 'paused' }) })
-    const pausedPoller = new SpeakerPoller(paused.device)
-    await pausedPoller.refresh()
-    await pausedPoller.run({ type: 'toggle' })
-    expect(paused.calls.play).toHaveBeenCalledOnce()
+  it('restarts a stopped live stream by pushing its URL again', async () => {
+    const { device, calls } = fakeDevice({
+      status: async () => playerStatus({ status: 'paused' }),
+    })
+    const poller = new SpeakerPoller(device)
+
+    await poller.refresh()
+    await poller.run({ type: 'toggle' })
+
+    expect(calls.playTarget).toHaveBeenCalledWith({
+      url: 'http://proic1.redeaudio.com/oxigenio_aac',
+      title: 'Rádio Oxigénio',
+      artist: undefined,
+      artworkUrl: 'https://example.com/logo.jpg',
+      isLive: true,
+    })
+    expect(calls.play).not.toHaveBeenCalled()
+  })
+
+  it('resumes a paused finite track with AVTransport Play', async () => {
+    const { device, calls } = fakeDevice({
+      status: async () => playerStatus({ mode: 2, status: 'paused', duration: 200, isLive: false }),
+      mediaInfo: async () => ({
+        url: TRACK.url,
+        title: 'Track 1',
+        subtitle: '',
+        artworkUrl: null,
+        isLive: false,
+      }),
+    })
+    calls.getTransportState.mockResolvedValue('paused')
+    const poller = new SpeakerPoller(device)
+
+    await poller.refresh()
+    await poller.run({ type: 'toggle' })
+
+    expect(calls.play).toHaveBeenCalledOnce()
+    expect(calls.playTarget).not.toHaveBeenCalled()
   })
 })
 
